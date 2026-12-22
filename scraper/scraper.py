@@ -1,20 +1,37 @@
 import json
 import time
+from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.firefox.options import Options
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.common.exceptions import TimeoutException, WebDriverException
 
+allData = []    # List of all the data (section, subject, classroom, period, daye)
+
+xStart = 345    # monday starting x-isus
+yStart = 420    # monday starting y-axis
+periodWidth = 285 # each period block size (x-axis), for lab -> 570
+dayHeight = 255 # each day's block size (y-axis)
 
 maxRetries = 3
+
+testEnv = Path("../.testEnv").exists()    # For TESTING
+
+testChooser = 0
+
+if testEnv: # ADD CHECKS FOR TESTING IF WE NEED TO CHECK ONLY ONE BATCH OR ALL
+    testChooser = int(input("1->run one classroom, 2->run full classroom"))
+
 
 def create_driver():
 
     options = Options()     # Needs changing when deploying to the server
 
-    # options.binary_location = "/snap/firefox/current/usr/lib/firefox/firefox" # FOR TESTING
-    options.add_argument("--headless")  # FOR PRODUCTION
+    if testEnv:
+        options.binary_location = "/snap/firefox/current/usr/lib/firefox/firefox" # FOR TESTING
+    else:
+        options.add_argument("--headless")  # FOR PRODUCTION
 
     return(webdriver.Firefox(options=options))
 
@@ -31,7 +48,7 @@ def load_page():
             driver.get("https://iilmgn.edupage.org/timetable/")
 
             # Wait to see if button loads or not
-            WebDriverWait(driver, 15).until(
+            WebDriverWait(driver, 20).until(
                 lambda d: d.find_element(
                     By.CSS_SELECTOR,
                     'span[title="Classes"]'
@@ -61,11 +78,14 @@ faculty = driver.find_element("css selector", 'span[title="Teachers"]').click()
 facultyDropdown = driver.find_element("css selector",'[class ="dropDownPanel asc-context-menu"]')
 facultyNames = facultyDropdown.find_elements("xpath", 'li/a')
 
-facutlyList = []    # This typo cost me much of my time back then and was thinking why the hell this was not working, until i noticed it.. and well I won't be changing it. Deal with it :P
-for facultyName in facultyNames:
-    facutlyList.append(facultyName.text)
 
-print("Faculty Name Extracted")
+# This typo cost me much of my time back then and was thinking why the hell this was not working, until i noticed it.. and well I won't be changing it. Deal with it :P
+facutlyList = []
+for facultyName in facultyNames:
+    facutlyList.append(facultyName.text)    # adds faculty's name in the "facutlyList" dict
+
+if testEnv:
+    print("Faculty Name Extracted")
 
 # Interaction with the classes drop-down menu
 classes = driver.find_element("css selector",'span[title="Classes"]').click()
@@ -74,13 +94,15 @@ dropdown = driver.find_element("css selector", '[class ="dropDownPanel asc-conte
 sections = dropdown.find_elements("xpath", 'li/a')
 
 # Loop and Store the name of the sections
-# sectionList = ['1BCA1'] # FOR TESTING
-sectionList = []  # FOR PRODUCTION
+if testEnv and testChooser == 1:
+    sectionList = ['1BCA1'] # FOR TESTING
+elif not testEnv or testChooser == 2:
+    sectionList = []  # FOR PRODUCTION
 
-for section in sections:
-    sectionList.append(section.text)
+    for section in sections:
+        sectionList.append(section.text)    # add section/batch names in the "sections" list
 
-print(sectionList)
+    print(sectionList)
 
 # Parsing
 days = {
@@ -92,13 +114,6 @@ days = {
     5:"Saturday"
 }
 
-allData = []
-
-xStart = 345    # monday starting x-isus
-yStart = 420    # monday starting y-axis
-periodWidth = 285 # each period block size (x-axis), for lab -> 570
-dayHeight = 255 # each day's block size (y-axis)
-
 def labChecker():
     labCheck = float(rect.get_attribute("width"))
 
@@ -107,6 +122,7 @@ def labChecker():
 
     else:
         return[int(period+1)]
+
 
 for i in range(len(sectionList)):
     classes = driver.find_element("css selector",'span[title="Classes"]').click()
@@ -133,7 +149,7 @@ for i in range(len(sectionList)):
     'rect[fill="transparent"]'
     )
 
-    for rect in rects:
+    for rect in rects:  # Finds which period and day it is.
 
         title = rect.find_elements("tag name", "title")
 
@@ -164,22 +180,27 @@ for i in range(len(sectionList)):
             "Period": labChecker(),
             "Day": days[round(day)]
             }
-        # print("--------------------")
-        # print("Period:", labChecker())
-        # print("Day:", days[int(day)])
-        # print("Part:")
-        # print(parts)
-        # print("Classroom:", classroom)
-        # print("TITLE:")
-        # print(title) # [0].get_attribute("textContent"))
 
-        allData.append(data)  # TURNED OFF FOR TESTING
+        if testEnv:
+            print("--------------------")
+            print("Period:", labChecker())
+            print("Day:", days[int(day)])
+            print("Part:")
+            print(parts)
+            print("Classroom:", classroom)
+            print("TITLE:")
+            print(title) # [0].get_attribute("textContent"))
+            print(data)
 
-        # print(data)   # TURNED OFF FOR TESTING
+        allData.append(data)  # appends each data in the list
 
 
-with open("timetable.json", "w", encoding="utf-8") as f:  # TURNED OFF FOR TESTING
-    json.dump(allData, f, indent=4, ensure_ascii=False)
+if testEnv:
+    with open("testTimetable.json", "w", encoding="utf-8") as f:
+        json.dump(allData, f, indent=4, ensure_ascii=False)
+else:
+    with open("timetable.json", "w", encoding="utf-8") as f:  # FOR PRODUCTION
+        json.dump(allData, f, indent=4, ensure_ascii=False)
 
 driver.quit()
 
