@@ -11,8 +11,7 @@ maxRetries = 3
 
 def create_driver():
 
-    # Needs changing when deploying to the server
-    options = Options()
+    options = Options()     # Needs changing when deploying to the server
 
     # options.binary_location = "/snap/firefox/current/usr/lib/firefox/firefox" # FOR TESTING
     options.add_argument("--headless")  # FOR PRODUCTION
@@ -62,7 +61,7 @@ faculty = driver.find_element("css selector", 'span[title="Teachers"]').click()
 facultyDropdown = driver.find_element("css selector",'[class ="dropDownPanel asc-context-menu"]')
 facultyNames = facultyDropdown.find_elements("xpath", 'li/a')
 
-facutlyList = []
+facutlyList = []    # This typo cost me much of my time back then and was thinking why the hell this was not working, until i noticed it.. and well I won't be changing it. Deal with it :P
 for facultyName in facultyNames:
     facutlyList.append(facultyName.text)
 
@@ -76,7 +75,7 @@ sections = dropdown.find_elements("xpath", 'li/a')
 
 # Loop and Store the name of the sections
 # sectionList = ['1BCA1'] # FOR TESTING
-sectionList = []  # FOR USE
+sectionList = []  # FOR PRODUCTION
 
 for section in sections:
     sectionList.append(section.text)
@@ -95,6 +94,20 @@ days = {
 
 allData = []
 
+xStart = 345    # monday starting x-isus
+yStart = 420    # monday starting y-axis
+periodWidth = 285 # each period block size (x-axis), for lab -> 570
+dayHeight = 255 # each day's block size (y-axis)
+
+def labChecker():
+    labCheck = float(rect.get_attribute("width"))
+
+    if labCheck > periodWidth:
+        return[int(period+1), int(period+2)]
+
+    else:
+        return[int(period+1)]
+
 for i in range(len(sectionList)):
     classes = driver.find_element("css selector",'span[title="Classes"]').click()
     dropdown = driver.find_element("css selector", '[class ="dropDownPanel asc-context-menu"]')
@@ -112,9 +125,7 @@ for i in range(len(sectionList)):
     )
 
     # print("============================")
-    # print("============================")
     # print(sectionList[i])
-    # print("============================")
     # print("============================")
 
     rects = driver.find_elements(
@@ -123,29 +134,21 @@ for i in range(len(sectionList)):
     )
 
     for rect in rects:
+
         title = rect.find_elements("tag name", "title")
 
         x = float(rect.get_attribute("x"))
         y = float(rect.get_attribute("y"))
 
-        def labChecker():
-            labCheck = float(rect.get_attribute("width"))
-
-            if labCheck > 285:
-                return[int(period+1), int(period+2)]
-
-            else:
-                return[int(period+1)]
-
-        period = (x - 345)/285
-        day = (y - 420)/255
+        period = (x - xStart) / periodWidth
+        day = (y - yStart) / dayHeight
 
         if not title:
             continue
 
         title = title[0].get_attribute("textContent")
         parts = title.split("\n")   # To split off the content in title (subject [0], faculty [1], classroom [2])
-        #
+
         # classroom = parts[2].strip() if len(parts)==3 else parts[3].strip() # Check if there is lab or not
         if parts[-1].strip() in facutlyList:
             classroom = None
@@ -159,7 +162,7 @@ for i in range(len(sectionList)):
             "Subject": subject,
             "Classroom": classroom,
             "Period": labChecker(),
-            "Day": days[int(day)]
+            "Day": days[round(day)]
             }
         # print("--------------------")
         # print("Period:", labChecker())
@@ -179,3 +182,4 @@ with open("timetable.json", "w", encoding="utf-8") as f:  # TURNED OFF FOR TESTI
     json.dump(allData, f, indent=4, ensure_ascii=False)
 
 driver.quit()
+
