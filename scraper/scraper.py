@@ -178,13 +178,13 @@ try:
                 "Subject": subject,
                 "Classroom": classroom,
                 "Period": labChecker(),
-                "Day": days[round(day)]
+                "Day": days[int(day)]
                 }
 
             if testEnv:
                 print("--------------------")
                 print("Period:", labChecker())
-                print("Day:", days[round(day)])
+                print("Day:", days[int(day)])
                 print("Part:")
                 print(parts)
                 print("Classroom:", classroom)
